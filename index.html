@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Monkey Kombat Character Select</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
@@ -13,6 +13,12 @@
     html,
     body {
       height: 100%;
+    }
+
+    html {
+      /* stop iOS / Android from inflating text (e.g. in landscape) */
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
     }
 
     body {
@@ -116,7 +122,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 8px 12px 2px 12px;
+      padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 2px max(12px, env(safe-area-inset-left));
     }
 
     .rotate-btn {
@@ -336,7 +342,7 @@
       flex-direction: column;
       align-items: center;
       gap: 4px;
-      padding: 4px 10px 8px 10px;
+      padding: 4px max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
       text-align: center;
     }
 
@@ -404,15 +410,21 @@
       image-rendering: pixelated;
     }
 
+    /* In-game overlay (back button + hint). Sized off the viewport so it
+       stays a small corner badge on phones in either orientation instead of
+       wrapping into a giant box over the game. */
     .game-ui {
       position: absolute;
-      top: 0px;
-      left: 0px;
+      top: max(6px, env(safe-area-inset-top));
+      left: max(6px, env(safe-area-inset-left));
+      max-width: calc(100vw - 12px - env(safe-area-inset-left) - env(safe-area-inset-right));
       z-index: 10;
       display: flex;
-      gap: 12px;
+      flex-wrap: wrap;
+      gap: clamp(6px, 1.6vmin, 12px);
       align-items: center;
       visibility: hidden;
+      cursor: auto;
     }
 
     .game-ui.visible {
@@ -425,11 +437,21 @@
       color: #ffd700;
       font-family: 'Orbitron', monospace;
       font-weight: 700;
+      font-size: clamp(10px, 2.2vmin, 14px);
+      line-height: 1;
       letter-spacing: 1px;
-      padding: 10px 20px;
+      white-space: nowrap;
+      padding: clamp(6px, 1.4vmin, 10px) clamp(10px, 2.4vmin, 20px);
+      min-height: 40px;
       cursor: pointer;
       text-transform: uppercase;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
       transition: all 0.2s ease;
+    }
+
+    .back-button .short {
+      display: none;
     }
 
     .back-button:hover {
@@ -442,9 +464,69 @@
       color: #ffd700;
       font-family: 'Orbitron', monospace;
       font-weight: 700;
+      font-size: clamp(9px, 2vmin, 16px);
       letter-spacing: 1px;
+      white-space: nowrap;
       text-transform: uppercase;
       text-shadow: 0 0 10px rgba(255, 215, 0, 0.6);
+    }
+
+    /* Touch-only devices have no Esc key: the button is the way back, so drop
+       the keyboard hint and swap the select-screen key hints for touch ones. */
+    .hints .touch {
+      display: none;
+    }
+
+    @media (hover: none) and (pointer: coarse) {
+      .game-status {
+        display: none;
+      }
+
+      .hints .keys {
+        display: none;
+      }
+
+      .hints .touch {
+        display: inline;
+      }
+    }
+
+    /* Very narrow screens: shorten the back label so it never crowds the game. */
+    @media (max-width: 300px) {
+      .back-button .long {
+        display: none;
+      }
+
+      .back-button .short {
+        display: inline;
+      }
+    }
+
+    /* Short landscape phones: tighten the select screen chrome so the cube
+       keeps as much height as possible. */
+    @media (max-height: 460px) and (orientation: landscape) {
+      .header {
+        padding-top: max(4px, env(safe-area-inset-top));
+      }
+
+      .rotate-btn {
+        min-height: 36px;
+        padding: 4px 10px;
+      }
+
+      .title-block {
+        gap: 3px;
+      }
+
+      .footer {
+        gap: 2px;
+        padding-top: 2px;
+        padding-bottom: max(4px, env(safe-area-inset-bottom));
+      }
+
+      .hints {
+        display: none;
+      }
     }
   </style>
   <script src="https://assets.codepen.io/11817390/TweenMax.min.js"></script>
@@ -487,7 +569,7 @@
 
     <div class="footer">
       <div class="status mkf" id="status"></div>
-      <div class="hints">ARROWS MOVE &middot; ENTER SELECT &middot; R RANDOM &middot; Q / E OR L1 / R1 OR SWIPE &mdash; SWITCH GAME</div>
+      <div class="hints"><span class="keys">ARROWS MOVE &middot; ENTER SELECT &middot; R RANDOM &middot; Q / E OR L1 / R1 OR SWIPE &mdash; SWITCH GAME</span><span class="touch">TAP A FIGHTER &middot; SWIPE OR L1 / R1 &mdash; SWITCH GAME</span></div>
     </div>
 
     <div class="scanlines" id="scanlines"></div>
@@ -495,7 +577,7 @@
 
   <div class="game-wrapper" id="gameWrapper" aria-live="polite">
     <div class="game-ui">
-      <button class="back-button" id="backButton" type="button">← Character Select</button>
+      <button class="back-button" id="backButton" type="button" aria-label="Back to character select"><span aria-hidden="true">←</span> <span class="long">Character Select</span><span class="short">Back</span></button>
       <div class="game-status" id="gameStatus">Select a fighter to begin</div>
     </div>
     <div id="gameRoot"></div>
