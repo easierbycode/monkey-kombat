@@ -89,10 +89,16 @@ function resolveDebugFlag(debugOverride) {
   return params.get('debug') === '1';
 }
 
+// The scenes are laid out for a 384x216 world. Make the world fill the
+// window, but never let it be smaller than that design size: on big screens
+// scale the canvas up by whole pixels; on phones that are narrower or shorter
+// than the design (portrait, or landscape with a short viewport) keep the
+// design size and shrink the canvas to fit instead of cropping the scene.
 function computeDimensions() {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  const scale = Math.max(1, Math.floor(Math.min(w / constants.WIDTH, h / constants.HEIGHT)));
+  const fit = Math.min(w / constants.WIDTH, h / constants.HEIGHT);
+  const scale = fit >= 1 ? Math.floor(fit) : fit;
 
   return {
     width: Math.ceil(w / scale),
@@ -110,6 +116,9 @@ function applyResize(game) {
 
   game.canvas.style.transform = `scale(${scale})`;
   game.canvas.style.transformOrigin = 'left top';
+  // whole-number upscales stay crisp; a fractional downscale with
+  // nearest-neighbour would drop pixel rows, so smooth it instead
+  game.canvas.style.imageRendering = scale >= 1 ? 'pixelated' : 'auto';
 
   game.scale.setGameSize(width, height);
 

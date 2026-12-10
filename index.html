@@ -482,6 +482,18 @@
         display: none;
       }
 
+      /* No Esc key either, so keep a faded back badge on screen for the
+         whole fight instead of only after the enemy is defeated. */
+      .game-ui {
+        visibility: visible;
+        opacity: 0.55;
+        transition: opacity 0.3s ease;
+      }
+
+      .game-ui.visible {
+        opacity: 1;
+      }
+
       .hints .keys {
         display: none;
       }
