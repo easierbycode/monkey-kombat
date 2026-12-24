@@ -13,6 +13,7 @@
     html,
     body {
       height: 100%;
+      height: 100dvh;
     }
 
     html {
@@ -109,12 +110,16 @@
     }
 
     .select-screen {
+      height: 100%;
       height: 100dvh;
       display: flex;
       flex-direction: column;
       overflow: hidden;
       user-select: none;
       -webkit-user-select: none;
+      position: relative;
+      z-index: 4;
+      background: url('menu-bg.png') center center / cover no-repeat #2a2a2a;
     }
 
     .header {
@@ -250,6 +255,12 @@
       z-index: 10;
     }
 
+    @media (hover: none) {
+      .tile:hover {
+        transform: none;
+      }
+    }
+
     .tile.random {
       background:
         radial-gradient(circle, rgba(60, 70, 55, 0.8), rgba(30, 35, 28, 0.9)),
@@ -374,16 +385,26 @@
       display: none;
     }
 
-    body.game-active {
+    body.game-active,
+    body.game-booting {
       background: #111;
       background-image: none;
+      overflow: hidden;
+    }
+
+    body.game-active {
       cursor: none;
       image-rendering: pixelated;
-      overflow: hidden;
     }
 
     body.game-active .select-screen {
       display: none;
+    }
+
+    body.game-booting .select-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
     }
 
     .game-wrapper {
@@ -392,22 +413,41 @@
       display: none;
       overflow: hidden;
       box-sizing: border-box;
+      background: #111;
     }
 
-    body.game-active .game-wrapper {
+    body.game-active .game-wrapper,
+    body.game-booting .game-wrapper {
       display: block;
+    }
+
+    body.game-booting .game-wrapper {
+      z-index: 1;
     }
 
     #gameRoot {
       position: absolute;
       top: 0;
       left: 0;
-      width: 100vw;
-      height: 100vh;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #111;
     }
 
     #gameRoot canvas {
       image-rendering: pixelated;
+    }
+
+    #frameHold {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: none;
+      pointer-events: none;
+      z-index: 6;
     }
 
     /* In-game overlay (back button + hint). Sized off the viewport so it
@@ -511,6 +551,45 @@
 
       .back-button .short {
         display: inline;
+      }
+    }
+
+    /* Compact cabinet / iframe / short landscape: keep chrome from covering
+       the roster so every tile stays tappable. */
+    @media (max-width: 420px), (max-height: 280px) {
+      .header {
+        gap: 4px;
+        padding: max(4px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) 2px max(6px, env(safe-area-inset-left));
+      }
+
+      .rotate-btn {
+        min-width: 44px;
+        min-height: 32px;
+        padding: 4px 8px;
+        font-size: 10px;
+      }
+
+      .title {
+        font-size: clamp(9px, 3.4vmin, 16px);
+      }
+
+      .dots {
+        gap: 4px;
+      }
+
+      .dot {
+        width: 7px;
+        height: 7px;
+      }
+
+      .footer {
+        gap: 2px;
+        padding-top: 2px;
+        padding-bottom: max(4px, env(safe-area-inset-bottom));
+      }
+
+      .hints {
+        display: none;
       }
     }
 
@@ -626,6 +705,22 @@
       { name: 'CAMMY', img: 'assets/cammy-icon.png', scene: 26, crop: { w: 72, h: 64, fit: 'contain' } }
     ].map((c, ri) => { c.ri = ri; return c; });
 
+    function preloadSelectAssets() {
+      const urls = [
+        'menu-bg.png',
+        'assets/font-mkii.png',
+        'random-select0.png',
+        'random-select1.png',
+        ...ROSTER.map((c) => c.img)
+      ];
+      urls.forEach((src) => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = src;
+      });
+    }
+    preloadSelectAssets();
+
     const TITLES = ['MONKEY KOMBAT', 'MONKEY KOMBAT II', 'MONKEY KOMBAT 3', 'MONKEY KOMBAT 4'];
     const ROTATE_DURATION = 0.8;
 
@@ -710,7 +805,10 @@
       }
 
       const gen = ++launchGen;
-      document.body.classList.add('game-active');
+      // Keep the select screen covering the canvas until the first fight
+      // frame is painted so the handoff never flashes a blank buffer.
+      document.body.classList.add('game-booting');
+      document.body.classList.remove('game-active');
       gameStatusLabel.textContent = 'Press ESC to return';
       focusScene(idx);
 
@@ -718,9 +816,16 @@
         const mod = await loadGameModule();
         if (gen !== launchGen) return; // user exited while the module loaded
         mod.startGame({ sceneIndex: idx, debug: debugEnabled, parent: 'gameRoot' });
+        if (typeof mod.whenScenePainted === 'function') {
+          await mod.whenScenePainted();
+        }
+        if (gen !== launchGen) return;
+        document.body.classList.remove('game-booting');
+        document.body.classList.add('game-active');
       } catch (err) {
         console.error('Failed to start game', err);
         if (gen !== launchGen) return;
+        document.body.classList.remove('game-booting');
         document.body.classList.remove('game-active');
         setState({ selected: null });
         return;
@@ -739,6 +844,7 @@
       // Phaser doesn't reliably remove its canvas on destroy; don't let dead
       // WebGL canvases pile up across launches (contexts are browser-capped)
       document.querySelectorAll('#gameRoot canvas').forEach((c) => c.remove());
+      document.body.classList.remove('game-booting');
       document.body.classList.remove('game-active');
       gameStatusLabel.textContent = 'Select a fighter to begin';
       gameUi.classList.remove('visible');
@@ -751,7 +857,7 @@
     });
 
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && document.body.classList.contains('game-active')) {
+      if (event.key === 'Escape' && (document.body.classList.contains('game-active') || document.body.classList.contains('game-booting'))) {
         event.preventDefault();
         exitToSelect();
       }
@@ -777,6 +883,9 @@
     let locked = false;
     let spinT = null;
     let gpPrev = [], axPrev = [0, 0], gpResync = true, touch = null;
+    let layoutReady = true;
+    let layoutRaf = 0;
+    let swiped = false;
 
     const stageEl = document.getElementById('stage');
     const cubeEl = document.getElementById('cube');
@@ -803,7 +912,8 @@
     document.getElementById('nextBtn').addEventListener('click', () => { if (selectActive()) rotate(1); });
 
     function selectActive() {
-      return !document.body.classList.contains('game-active');
+      return !document.body.classList.contains('game-active')
+        && !document.body.classList.contains('game-booting');
     }
 
     function grid() {
@@ -838,8 +948,8 @@
       const r = stageEl.getBoundingClientRect();
       const gap = 5, pad = 5, bord = 4;
       const chrome = 2 * (pad + bord);
-      const availW = Math.max(120, r.width * 0.97 - chrome - (g.cols - 1) * gap);
-      const availH = Math.max(120, r.height * 0.97 - chrome - (g.rows - 1) * gap);
+      const availW = Math.max(40, r.width * 0.97 - chrome - (g.cols - 1) * gap);
+      const availH = Math.max(40, r.height * 0.97 - chrome - (g.rows - 1) * gap);
       const tileW = Math.min(availW / g.cols, (availH / g.rows) * (4 / 3));
       layout.tileW = tileW;
       layout.tileH = tileW * 0.75;
@@ -851,7 +961,7 @@
     function buildWalls() {
       const g = grid();
       builtCols = g.cols;
-      cubeEl.innerHTML = '';
+      const frag = document.createDocumentFragment();
       wallEls = []; tileEls = []; dimEls = [];
       wallsData().forEach((tiles, w) => {
         const wallEl = document.createElement('div');
@@ -876,7 +986,9 @@
             img.src = t.img;
             img.alt = t.name;
             img.draggable = false;
+            img.decoding = 'sync';
             el.appendChild(img);
+            el.addEventListener('click', () => onTileClick(w, i, t));
             const nm = document.createElement('div');
             nm.className = 'nameplate mkf';
             mkfRender(nm, t.name);
@@ -890,27 +1002,28 @@
               img.draggable = false;
               el.appendChild(img);
             });
+            el.addEventListener('click', () => onTileClick(w, i, t));
           } else {
             const q = document.createElement('div');
             q.className = 'qmark';
             q.textContent = '?';
             el.appendChild(q);
           }
-          el.addEventListener('click', () => onTileClick(w, i, t));
           wallEl.appendChild(el);
           els.push(el);
         });
         const dim = document.createElement('div');
         dim.className = 'wall-dim';
         wallEl.appendChild(dim);
-        cubeEl.appendChild(wallEl);
+        frag.appendChild(wallEl);
         wallEls.push(wallEl);
         tileEls.push(els);
         dimEls.push(dim);
       });
+      cubeEl.replaceChildren(frag);
     }
 
-    function render() {
+    function render(animate) {
       const g = grid();
       measureLayout();
       if (g.cols !== builtCols) buildWalls();
@@ -918,7 +1031,7 @@
       stageEl.style.perspective = Math.round(Math.max(1100, layout.wallW * 1.6)) + 'px';
       cubeEl.style.width = Math.round(layout.wallW) + 'px';
       cubeEl.style.height = Math.round(layout.wallH) + 'px';
-      cubeEl.style.transition = 'transform ' + ROTATE_DURATION + 's cubic-bezier(0.45, 0, 0.18, 1)';
+      cubeEl.style.transition = animate ? ('transform ' + ROTATE_DURATION + 's cubic-bezier(0.45, 0, 0.18, 1)') : 'none';
       cubeEl.style.transform = 'translateZ(' + (-layout.depth).toFixed(1) + 'px) rotateY(' + state.angle + 'deg)';
 
       const nameFs = Math.max(7, Math.min(14, layout.tileH * 0.11));
@@ -929,6 +1042,7 @@
       wallsData().forEach((tiles, w) => {
         const isFront = w === state.wall;
         wallEls[w].style.transform = 'rotateY(' + (w * 90) + 'deg) translateZ(' + layout.depth.toFixed(1) + 'px)';
+        wallEls[w].style.pointerEvents = isFront ? 'auto' : 'none';
         dimEls[w].style.opacity = isFront ? 0 : 0.3;
         tiles.forEach((t, i) => {
           const el = tileEls[w][i];
@@ -970,9 +1084,9 @@
       statusEl.classList.toggle('chosen', !!(state.selected && !state.rouletteActive));
     }
 
-    function setState(patch) {
+    function setState(patch, animate) {
       Object.assign(state, patch);
-      render();
+      render(animate !== false);
     }
 
     function move(dx, dy) {
@@ -994,7 +1108,7 @@
         angle: state.angle - dir * 90,
         wall: ((state.wall + dir) % 4 + 4) % 4,
         cursor: typeof cursorAfter === 'number' ? cursorAfter : state.cursor
-      });
+      }, true);
     }
 
     function rotateTo(w) {
@@ -1003,7 +1117,7 @@
       if (w === cur) return;
       let d = (w - cur + 4) % 4;
       if (d === 3) d = -1;
-      setState({ angle: state.angle - d * 90, wall: w });
+      setState({ angle: state.angle - d * 90, wall: w }, true);
     }
 
     // point the cube at the fighter for a scene (used for deep links / game exit)
@@ -1029,12 +1143,41 @@
       choose(state.wall, idx, t);
     }
 
+    function tileAtPoint(x, y) {
+      const els = tileEls[state.wall];
+      if (!els) return null;
+      let best = null;
+      let bestDist = Infinity;
+      for (let i = 0; i < els.length; i++) {
+        const r = els[i].getBoundingClientRect();
+        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+          const dx = x - (r.left + r.width / 2);
+          const dy = y - (r.top + r.height / 2);
+          const dist = dx * dx + dy * dy;
+          if (dist < bestDist) {
+            bestDist = dist;
+            best = i;
+          }
+        }
+      }
+      return best;
+    }
+
     function onTileClick(w, i, t) {
-      if (locked || !selectActive()) return;
+      if (locked || !selectActive() || !layoutReady) return;
       if (w !== state.wall) { rotateTo(w); return; }
       setState({ cursor: i });
       if (t.kind === 'random') startRoulette();
       else if (t.kind === 'char') choose(w, i, t);
+    }
+
+    function selectAtPoint(x, y) {
+      if (locked || !selectActive() || !layoutReady) return;
+      const i = tileAtPoint(x, y);
+      if (i === null) return;
+      const t = wallsData()[state.wall][i];
+      if (!t) return;
+      onTileClick(state.wall, i, t);
     }
 
     // MK2-style lock-in: pulse the chosen fighter, dim the rest, then fight
@@ -1138,24 +1281,38 @@
     }
     (function gpLoop() { pollGamepad(); requestAnimationFrame(gpLoop); })();
 
-    stageEl.addEventListener('touchstart', (e) => {
-      const t = e.touches && e.touches[0];
-      if (t) touch = { x: t.clientX, y: t.clientY };
-    }, { passive: true });
-    stageEl.addEventListener('touchend', (e) => {
-      const t = e.changedTouches && e.changedTouches[0];
-      if (t && touch) {
-        const dx = t.clientX - touch.x;
-        const dy = t.clientY - touch.y;
+    stageEl.addEventListener('pointerdown', (e) => {
+      touch = { x: e.clientX, y: e.clientY };
+      swiped = false;
+    });
+    stageEl.addEventListener('pointerup', (e) => {
+      if (touch) {
+        const dx = e.clientX - touch.x;
+        const dy = e.clientY - touch.y;
         if (Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy) * 1.5 && !locked && selectActive()) {
+          swiped = true;
           rotate(dx < 0 ? 1 : -1);
         }
       }
+      if (!swiped) {
+        selectAtPoint(e.clientX, e.clientY);
+      }
       touch = null;
-    }, { passive: true });
+    });
+    stageEl.addEventListener('pointercancel', () => {
+      touch = null;
+      swiped = false;
+    });
 
-    window.addEventListener('resize', () => {
-      const portrait = window.innerHeight > window.innerWidth;
+    function viewportPortrait() {
+      const vv = window.visualViewport;
+      const w = (vv && vv.width) || window.innerWidth;
+      const h = (vv && vv.height) || window.innerHeight;
+      return h > w;
+    }
+
+    function relayoutSelect() {
+      const portrait = viewportPortrait();
       if (portrait !== state.portrait && locked) {
         // grid shape changes with orientation, so tile indices captured by a
         // running roulette/selection pulse go stale — cancel it cleanly
@@ -1163,12 +1320,26 @@
         locked = false;
         Object.assign(state, { roulette: -1, rouletteActive: false, pulseWall: -1, pulseTile: -1, dimOthers: false });
       }
+      const orientationChanged = portrait !== state.portrait;
       state.portrait = portrait;
-      render();
-    });
-    if (window.ResizeObserver) new ResizeObserver(() => render()).observe(stageEl);
+      if (orientationChanged) layoutReady = false;
+      render(false);
+      if (layoutRaf) cancelAnimationFrame(layoutRaf);
+      layoutRaf = requestAnimationFrame(() => {
+        layoutRaf = 0;
+        render(false);
+        layoutReady = true;
+      });
+    }
 
-    render();
+    window.addEventListener('resize', relayoutSelect);
+    window.addEventListener('orientationchange', relayoutSelect);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', relayoutSelect);
+    }
+    if (window.ResizeObserver) new ResizeObserver(() => relayoutSelect()).observe(stageEl);
+
+    render(false);
 
     // deep link: ?scene=N (or legacy #scene-N) boots straight into that game
     const initialScene = sceneFromUrl();
