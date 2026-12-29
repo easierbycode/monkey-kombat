@@ -1,0 +1,60 @@
+{
+  "frames": {
+    "atlas_s0": {
+      "frame": { "x": 0, "y": 0, "w": 117, "h": 127 },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": { "x": 0, "y": 0, "w": 117, "h": 127 },
+      "sourceSize": { "w": 117, "h": 127 }
+    },
+    "atlas_s1": {
+      "frame": { "x": 117, "y": 0, "w": 132, "h": 127 },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": { "x": 0, "y": 0, "w": 132, "h": 127 },
+      "sourceSize": { "w": 132, "h": 127 }
+    },
+    "atlas_s2": {
+      "frame": { "x": 249, "y": 0, "w": 94, "h": 165 },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": { "x": 0, "y": 0, "w": 94, "h": 165 },
+      "sourceSize": { "w": 94, "h": 165 }
+    },
+    "atlas_s3": {
+      "frame": { "x": 343, "y": 0, "w": 85, "h": 148 },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": { "x": 0, "y": 0, "w": 85, "h": 148 },
+      "sourceSize": { "w": 85, "h": 148 }
+    },
+    "atlas_s4": {
+      "frame": { "x": 428, "y": 0, "w": 111, "h": 134 },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": { "x": 0, "y": 0, "w": 111, "h": 134 },
+      "sourceSize": { "w": 111, "h": 134 }
+    },
+    "atlas_s5": {
+      "frame": { "x": 539, "y": 0, "w": 122, "h": 127 },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": { "x": 0, "y": 0, "w": 122, "h": 127 },
+      "sourceSize": { "w": 122, "h": 127 }
+    },
+    "atlas_s6": {
+      "frame": { "x": 661, "y": 0, "w": 115, "h": 113 },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": { "x": 0, "y": 0, "w": 115, "h": 113 },
+      "sourceSize": { "w": 115, "h": 113 }
+    }
+  },
+  "meta": {
+    "app": "monkey-kombat",
+    "image": "nemesis-rocket.png",
+    "format": "RGBA8888",
+    "size": { "w": 776, "h": 165 },
+    "scale": "1"
+  }
+}

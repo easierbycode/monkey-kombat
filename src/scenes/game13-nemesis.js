@@ -1,16 +1,18 @@
 import Monkey from '../sprites/monkey.js';
 
+// The sheet packs seven poses of different sizes with no gutters, so a
+// uniform 130x98 grid slices through neighboring frames and crops the body.
+const NEMESIS_ATLAS_KEY = 'nemesis';
+const NEMESIS_MAX_FRAME_WIDTH = 132;
+const NEMESIS_MAX_FRAME_HEIGHT = 165;
+
 export default class Nemesis extends Phaser.Scene {
   constructor() {
     super({ key: 'Game13' });
   }
 
   preload() {
-    this.load.spritesheet('nemesis', './assets/nemesis-rocket.png', {
-      frameWidth: 130,
-      frameHeight: 98,
-      endFrame: 6
-    });
+    this.load.atlas(NEMESIS_ATLAS_KEY, './assets/nemesis-rocket.png', './assets/nemesis-rocket.json');
     this.load.atlas('explosion', './assets/explosion.png', './assets/explosion.json');
     this.load.image('monkey', './assets/monkey.png');
     this.load.spritesheet('blood', './assets/blood.png', {
@@ -24,8 +26,11 @@ export default class Nemesis extends Phaser.Scene {
     const gameWidth = this.game.config.width;
     const gameHeight = this.game.config.height;
 
-    // Integer scale for Nemesis to fit viewport (130x98 per frame)
-    const nemScale = Math.max(1, Math.floor(Math.min(gameWidth / 130, gameHeight / 98)));
+    // Integer scale that keeps the largest pose fully on screen.
+    const nemScale = Math.max(1, Math.floor(Math.min(
+      gameWidth / NEMESIS_MAX_FRAME_WIDTH,
+      gameHeight / NEMESIS_MAX_FRAME_HEIGHT
+    )));
 
     this.monkey = new Monkey({
       scene: this,
@@ -36,14 +41,22 @@ export default class Nemesis extends Phaser.Scene {
 
     this.anims.create({
       key: 'nemesis-idle',
-      frames: this.anims.generateFrameNumbers('nemesis', { start: 0, end: 0 }),
+      frames: this.anims.generateFrameNames(NEMESIS_ATLAS_KEY, {
+        prefix: 'atlas_s',
+        start: 0,
+        end: 0
+      }),
       frameRate: 1,
       repeat: -1
     });
 
     this.anims.create({
       key: 'nemesis-shoot',
-      frames: this.anims.generateFrameNumbers('nemesis', { start: 1, end: 6 }),
+      frames: this.anims.generateFrameNames(NEMESIS_ATLAS_KEY, {
+        prefix: 'atlas_s',
+        start: 1,
+        end: 6
+      }),
       frameRate: 8,
       repeat: 0
     });
@@ -60,7 +73,7 @@ export default class Nemesis extends Phaser.Scene {
         repeat: 0
     });
 
-    this.nemesis = this.add.sprite(0, gameHeight, 'nemesis');
+    this.nemesis = this.add.sprite(0, gameHeight, NEMESIS_ATLAS_KEY, 'atlas_s0');
     this.nemesis.setOrigin(0, 1);
     this.nemesis.setScale(nemScale);
     this.nemesis.play('nemesis-idle');
