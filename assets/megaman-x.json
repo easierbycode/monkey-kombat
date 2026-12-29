@@ -1,0 +1,46 @@
+{
+  "frames": {
+    "megaman-x-idle": {
+      "frame": { "x": 2, "y": 2, "w": 32, "h": 32 },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": { "x": 0, "y": 0, "w": 32, "h": 32 },
+      "sourceSize": { "w": 32, "h": 32 }
+    },
+    "megaman-x-charge": {
+      "frame": { "x": 36, "y": 2, "w": 32, "h": 32 },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": { "x": 0, "y": 0, "w": 32, "h": 32 },
+      "sourceSize": { "w": 32, "h": 32 }
+    },
+    "megaman-x-flame-0": {
+      "frame": { "x": 72, "y": 4, "w": 10, "h": 16 },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": { "x": 0, "y": 0, "w": 10, "h": 16 },
+      "sourceSize": { "w": 10, "h": 16 }
+    },
+    "megaman-x-flame-1": {
+      "frame": { "x": 86, "y": 5, "w": 14, "h": 15 },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": { "x": 0, "y": 0, "w": 14, "h": 15 },
+      "sourceSize": { "w": 14, "h": 15 }
+    },
+    "megaman-x-flame-2": {
+      "frame": { "x": 104, "y": 5, "w": 10, "h": 15 },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": { "x": 0, "y": 0, "w": 10, "h": 15 },
+      "sourceSize": { "w": 10, "h": 15 }
+    }
+  },
+  "meta": {
+    "app": "monkey-kombat",
+    "image": "megaman-x.png",
+    "format": "RGBA8888",
+    "size": { "w": 116, "h": 36 },
+    "scale": "1"
+  }
+}
