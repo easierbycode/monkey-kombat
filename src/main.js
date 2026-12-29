@@ -26,6 +26,7 @@ import Game23 from './scenes/game23-envy-masked.js';
 import Game24Ryu from './scenes/game22-ryu.js';
 import Game25SonicBoom from './scenes/game25-sonic-boom.js';
 import Game26Cammy from './scenes/game26-cammy.js';
+import Game27MegaManX from './scenes/game27-megaman-x.js';
 
 window.Phaser = Phaser;
 
@@ -57,6 +58,7 @@ const scenes = [
   Game24Ryu,
   Game25SonicBoom,
   Game26Cammy,
+  Game27MegaManX,
 ];
 
 let gameInstance = null;
