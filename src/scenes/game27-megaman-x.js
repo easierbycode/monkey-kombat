@@ -183,6 +183,7 @@ export default class Game extends Phaser.Scene {
         this.megaMan = this.add.sprite(0, height, ATLAS_KEY, IDLE_FRAME);
         this.megaMan.setOrigin(0.5, 1);
         this.megaMan.setScale(X_SCALE);
+        this.megaMan.setFlipX(true);
         this.megaMan.setDepth(4);
         this.megaMan.x = Math.round(this.megaMan.displayWidth / 2) + 10;
         // Keep the rubble's last rows on screen; origin is the sprite feet.
@@ -231,7 +232,7 @@ export default class Game extends Phaser.Scene {
         }
         this.shotFired = true;
 
-        // Shot leaves the raised buster on the right side of the charge pose.
+        // FlipX faces Mega Man toward the monkey; the shot leaves the raised buster.
         const startX = this.megaMan.x + Math.round(this.megaMan.displayWidth * 0.38);
         const startY = this.megaMan.y - Math.round(this.megaMan.displayHeight * 0.62);
 
