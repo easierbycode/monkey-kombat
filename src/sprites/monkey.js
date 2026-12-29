@@ -125,10 +125,65 @@ export default class Monkey extends Phaser.Physics.Arcade.Sprite {
             return;
         }
 
-        // show CodeMonkey.Games text
+        // Always open the full site URL. The banner used to sit past the right
+        // edge on phones, so the visible label read as a truncated domain.
+        const CODEMONKEY_URL = 'https://codemonkey.games/';
+        const CODEMONKEY_LABEL = 'CodeMonkey.Games';
+        const BANNER_PADDING = 12;
+
+        const camera = scene.cameras && scene.cameras.main;
+        const view = camera && camera.worldView;
+        const viewLeft = view ? view.x : 0;
+        const viewTop = view ? view.y : 0;
+        const viewWidth = (view && view.width) || (camera && camera.width) || scene.game.config.width;
+        const viewHeight = (view && view.height) || (camera && camera.height) || scene.game.config.height;
+
         // Depth is above every character/effect depth used by the scenes so the text is never hidden
-        scene.add.text(this.x - (this.displayWidth + 10), this.y - (this.displayHeight / 2), 'CodeMonkey.Games', { font: '"Bangers"' })
-            .setDepth( 10000 );
+        const banner = scene.add.text(0, 0, CODEMONKEY_LABEL, {
+            fontFamily: 'Bangers, Arial, sans-serif',
+            fontSize: '16px',
+            color: '#ffffff'
+        }).setDepth( 10000 );
+
+        const fitBanner = () => {
+            if ( !banner || !banner.active ) {
+                return;
+            }
+
+            if ( typeof banner.updateText === 'function' ) {
+                banner.updateText();
+            }
+
+            banner.setScale( 1 );
+
+            const maxWidth = Math.max( 1, viewWidth - (BANNER_PADDING * 2) );
+
+            if ( banner.width > maxWidth ) {
+                banner.setScale( maxWidth / banner.width );
+            }
+
+            // Keep the original placement beside the monkey, then clamp so the
+            // full label stays inside the camera on portrait phones and desktop.
+            let x = this.x - (this.displayWidth + 10);
+            let y = this.y - (this.displayHeight / 2);
+            const maxX = viewLeft + viewWidth - banner.displayWidth - BANNER_PADDING;
+            const maxY = viewTop + viewHeight - banner.displayHeight - BANNER_PADDING;
+
+            x = Math.min( Math.max( viewLeft + BANNER_PADDING, x ), Math.max( viewLeft + BANNER_PADDING, maxX ) );
+            y = Math.min( Math.max( viewTop + BANNER_PADDING, y ), Math.max( viewTop + BANNER_PADDING, maxY ) );
+            banner.setPosition( x, y );
+        };
+
+        fitBanner();
+
+        if ( typeof document !== 'undefined' && document.fonts && document.fonts.ready ) {
+            document.fonts.ready.then( fitBanner ).catch( () => {} );
+        }
+
+        banner.setInteractive( { useHandCursor: true } );
+        banner.on( 'pointerup', () => {
+            window.location.assign( CODEMONKEY_URL );
+        } );
     }
 
     destroy() {
