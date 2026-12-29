@@ -185,12 +185,14 @@ export default class Game extends Phaser.Scene {
         this.megaMan.setScale(X_SCALE);
         this.megaMan.setDepth(4);
         this.megaMan.x = Math.round(this.megaMan.displayWidth / 2) + 10;
+        // Keep the rubble's last rows on screen; origin is the sprite feet.
+        this.megaMan.y = height - 2;
         this.megaMan.play(IDLE_ANIM);
     }
 
     createFlames() {
         const baseX = this.megaMan.x;
-        const baseY = this.megaMan.y - 2;
+        const baseY = this.megaMan.y;
         const offsets = [
             { x: -28, y: 0, delay: 0 },
             { x: -14, y: 2, delay: 80 },
