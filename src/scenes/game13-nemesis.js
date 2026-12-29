@@ -32,6 +32,10 @@ export default class Nemesis extends Phaser.Scene {
       gameHeight / NEMESIS_MAX_FRAME_HEIGHT
     )));
 
+    this.nemesisScale = nemScale;
+    this.floorY = gameHeight;
+    this.idleBob = null;
+
     this.monkey = new Monkey({
       scene: this,
       x: gameWidth,
@@ -61,6 +65,18 @@ export default class Nemesis extends Phaser.Scene {
       repeat: 0
     });
 
+    // Lower the launcher from the firing pose back to the relaxed stance.
+    this.anims.create({
+      key: 'nemesis-recover',
+      frames: [
+        { key: NEMESIS_ATLAS_KEY, frame: 'atlas_s5' },
+        { key: NEMESIS_ATLAS_KEY, frame: 'atlas_s1' },
+        { key: NEMESIS_ATLAS_KEY, frame: 'atlas_s0' }
+      ],
+      frameRate: 7,
+      repeat: 0
+    });
+
     this.anims.create({
         key: 'explode',
         frames: [
@@ -74,16 +90,63 @@ export default class Nemesis extends Phaser.Scene {
     });
 
     this.nemesis = this.add.sprite(0, gameHeight, NEMESIS_ATLAS_KEY, 'atlas_s0');
-    this.nemesis.setOrigin(0, 1);
     this.nemesis.setScale(nemScale);
+    this.plantNemesis();
     this.nemesis.play('nemesis-idle');
+    this.startIdleBob();
+
+    this.nemesis.on('animationupdate', () => {
+      if (this.nemesis.anims.currentAnim?.key !== 'nemesis-idle') {
+        this.plantNemesis();
+      }
+    });
+
+    this.nemesis.on('animationcomplete', (animation) => {
+      if (animation.key === 'nemesis-shoot') {
+        this.createRocket();
+        this.stopIdleBob();
+        this.plantNemesis();
+        this.nemesis.play('nemesis-recover');
+      } else if (animation.key === 'nemesis-recover') {
+        this.plantNemesis();
+        this.nemesis.play('nemesis-idle');
+        this.startIdleBob();
+      }
+    });
 
     this.time.delayedCall(1000, () => {
+      this.stopIdleBob();
+      this.plantNemesis();
       this.nemesis.play('nemesis-shoot');
-      this.nemesis.once('animationcomplete', () => {
-        this.createRocket();
-      });
     });
+  }
+
+  plantNemesis() {
+    this.nemesis.setOrigin(0, 1);
+    this.nemesis.x = 0;
+    this.nemesis.y = this.floorY;
+  }
+
+  startIdleBob() {
+    this.stopIdleBob();
+    this.plantNemesis();
+    // Lift only, so the boots never drop through the bottom of the screen.
+    const lift = Math.max(2, this.nemesisScale * 2);
+    this.idleBob = this.tweens.add({
+      targets: this.nemesis,
+      y: this.floorY - lift,
+      duration: 780,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut'
+    });
+  }
+
+  stopIdleBob() {
+    if (this.idleBob) {
+      this.idleBob.stop();
+      this.idleBob = null;
+    }
   }
 
   createRocket() {
