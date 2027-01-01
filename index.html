@@ -374,6 +374,10 @@
       font-size: clamp(8px, 1.5vmin, 12px);
       letter-spacing: 1px;
       font-weight: 400;
+      text-align: center;
+      max-width: 96vw;
+      padding: 0 8px;
+      line-height: 1.35;
     }
 
     .scanlines {
@@ -471,7 +475,8 @@
       visibility: visible;
     }
 
-    .back-button {
+    .back-button,
+    .export-button {
       background: rgba(17, 17, 17, 0.85);
       border: 2px solid #ffd700;
       color: #ffd700;
@@ -490,6 +495,38 @@
       transition: all 0.2s ease;
     }
 
+    /* Always-on MMS export — select screen and every fight scene.
+       Top-right keeps it off the fighters (they stand along the bottom). */
+    .export-button {
+      position: fixed;
+      top: max(6px, env(safe-area-inset-top));
+      right: max(6px, env(safe-area-inset-right));
+      z-index: 20;
+      min-width: 44px;
+    }
+
+    /* On the select screen the L1/R1 header already owns the top corners, so
+       park Export under the R1 button instead of covering it. */
+    body:not(.game-active):not(.game-booting) .export-button {
+      top: auto;
+      bottom: max(6px, env(safe-area-inset-bottom));
+    }
+
+    .export-button:hover {
+      background: #ffd700;
+      color: #000;
+      box-shadow: 0 0 15px rgba(255, 215, 0, 0.6);
+    }
+
+    .export-button:disabled {
+      opacity: 0.7;
+      cursor: wait;
+    }
+
+    .export-button .short {
+      display: none;
+    }
+
     .back-button .short {
       display: none;
     }
@@ -498,6 +535,19 @@
       background: #ffd700;
       color: #000;
       box-shadow: 0 0 15px rgba(255, 215, 0, 0.6);
+    }
+
+    .hints .pad {
+      display: none;
+    }
+
+    body.pad-connected .hints .pad {
+      display: inline;
+    }
+
+    body.pad-connected .hints .keys,
+    body.pad-connected .hints .touch {
+      display: none;
     }
 
     .game-status {
@@ -543,13 +593,15 @@
       }
     }
 
-    /* Very narrow screens: shorten the back label so it never crowds the game. */
+    /* Very narrow screens: shorten the back / export labels so they never crowd the game. */
     @media (max-width: 300px) {
-      .back-button .long {
+      .back-button .long,
+      .export-button .long {
         display: none;
       }
 
-      .back-button .short {
+      .back-button .short,
+      .export-button .short {
         display: inline;
       }
     }
@@ -660,11 +712,13 @@
 
     <div class="footer">
       <div class="status mkf" id="status"></div>
-      <div class="hints"><span class="keys">ARROWS MOVE &middot; ENTER SELECT &middot; R RANDOM &middot; Q / E OR L1 / R1 OR SWIPE &mdash; SWITCH GAME</span><span class="touch">TAP A FIGHTER &middot; SWIPE OR L1 / R1 &mdash; SWITCH GAME</span></div>
+      <div class="hints"><span class="keys">ARROWS MOVE &middot; ENTER SELECT &middot; R RANDOM &middot; Q / E OR L1 / R1 OR SWIPE &mdash; SWITCH GAME &middot; X EXPORT</span><span class="touch">TAP A FIGHTER &middot; SWIPE OR L1 / R1 &mdash; SWITCH GAME &middot; EXPORT</span><span class="pad">D-PAD MOVE &middot; A SELECT &middot; Y RANDOM &middot; L1 / R1 SWITCH GAME &middot; SELECT EXPORT</span></div>
     </div>
 
     <div class="scanlines" id="scanlines"></div>
   </div>
+
+  <button class="export-button" id="exportBtn" type="button" aria-label="Export for MMS" title="Export for MMS — X / Select"><span class="long">Export</span><span class="short">Share</span></button>
 
   <div class="game-wrapper" id="gameWrapper" aria-live="polite">
     <div class="game-ui">
@@ -675,6 +729,9 @@
   </div>
 
   <script type="module">
+    import { exportMms } from './src/export-mms.js';
+    import { createPadTracker, describeExportControl } from './src/pad.js';
+
     // scene indexes match the roster order in src/main.js
     const ROSTER = [
       { name: 'CYRAX', img: 'assets/cyrax.png', scene: 0 },
@@ -755,6 +812,7 @@
 
     // --- Launcher glue (same contract as the old select screen) ---
     const backButton = document.getElementById('backButton');
+    const exportBtn = document.getElementById('exportBtn');
     const gameUi = document.querySelector('.game-ui');
     const gameStatusLabel = document.getElementById('gameStatus');
     const urlParams = new URLSearchParams(window.location.search);
@@ -764,6 +822,57 @@
     // bumped on every launch/exit so a launch that was cancelled while its
     // module import was still in flight never boots a hidden zombie game
     let launchGen = 0;
+    let exportBusy = false;
+    let lastInput = 'keys'; // keys | touch | pad — drives which hint flavor we prefer
+
+    async function runExport(source) {
+      if (exportBusy) return;
+      exportBusy = true;
+      if (source) lastInput = source;
+      const prevLabel = exportBtn.innerHTML;
+      exportBtn.disabled = true;
+      exportBtn.innerHTML = '<span class="long">Exporting</span><span class="short">…</span>';
+      try {
+        const result = await exportMms();
+        if (result.mode === 'shared') {
+          exportBtn.innerHTML = '<span class="long">Shared</span><span class="short">OK</span>';
+        } else if (result.mode === 'downloaded') {
+          exportBtn.innerHTML = '<span class="long">Saved</span><span class="short">OK</span>';
+        } else if (result.mode === 'cancelled') {
+          exportBtn.innerHTML = prevLabel;
+        } else {
+          exportBtn.innerHTML = prevLabel;
+        }
+        if (result.mode === 'shared' || result.mode === 'downloaded') {
+          console.info('[monkey-kombat] MMS export', result);
+          window.setTimeout(() => {
+            exportBtn.innerHTML = prevLabel;
+            exportBtn.disabled = false;
+            exportBusy = false;
+          }, 1200);
+          return;
+        }
+      } catch (err) {
+        console.error('Export failed', err);
+        exportBtn.innerHTML = '<span class="long">Failed</span><span class="short">!</span>';
+        window.setTimeout(() => {
+          exportBtn.innerHTML = prevLabel;
+          exportBtn.disabled = false;
+          exportBusy = false;
+        }, 1400);
+        return;
+      }
+      exportBtn.innerHTML = prevLabel;
+      exportBtn.disabled = false;
+      exportBusy = false;
+    }
+
+    exportBtn.addEventListener('click', () => {
+      lastInput = (window.matchMedia('(hover: none) and (pointer: coarse)').matches)
+        ? 'touch'
+        : 'keys';
+      runExport(lastInput);
+    });
 
     async function loadGameModule() {
       if (!gameModule) {
@@ -810,7 +919,8 @@
       // frame is painted so the handoff never flashes a blank buffer.
       document.body.classList.add('game-booting');
       document.body.classList.remove('game-active');
-      gameStatusLabel.textContent = 'Press ESC to return';
+      gameStatusLabel.textContent = 'ESC back · X export';
+      padTracker.markResync();
       focusScene(idx);
 
       try {
@@ -851,6 +961,8 @@
       gameUi.classList.remove('visible');
       updateUrl(null);
       setState({ selected: null });
+      // Swallow buttons still held from the fight so Select/A don't re-fire.
+      padTracker.markResync();
     }
 
     backButton.addEventListener('click', () => {
@@ -861,6 +973,13 @@
       if (event.key === 'Escape' && (document.body.classList.contains('game-active') || document.body.classList.contains('game-booting'))) {
         event.preventDefault();
         exitToSelect();
+        return;
+      }
+      // X = export in every mode (select + fight). Skip when typing into a field.
+      if ((event.key === 'x' || event.key === 'X') &&
+          !(event.target instanceof Element && event.target.matches('input, textarea, select, [contenteditable]'))) {
+        event.preventDefault();
+        runExport('keys');
       }
     });
 
@@ -883,10 +1002,28 @@
     };
     let locked = false;
     let spinT = null;
-    let gpPrev = [], axPrev = [0, 0], gpResync = true, touch = null;
+    let touch = null;
     let layoutReady = true;
     let layoutRaf = 0;
     let swiped = false;
+    const padTracker = createPadTracker();
+
+    function setPadConnected(on, pad) {
+      document.body.classList.toggle('pad-connected', !!on);
+      if (on) {
+        lastInput = 'pad';
+        exportBtn.title = `Export for MMS — ${describeExportControl(pad)}`;
+      } else if (lastInput === 'pad') {
+        exportBtn.title = 'Export for MMS — X / Select';
+      }
+    }
+
+    padTracker.bindLifecycle((ev) => {
+      setPadConnected(ev.type === 'connected', ev.pad);
+      // Leaving a fight back to select (or reconnect mid-select) must not
+      // treat a held Select as a fresh export / confirm.
+      padTracker.markResync();
+    });
 
     const stageEl = document.getElementById('stage');
     const cubeEl = document.getElementById('cube');
@@ -1232,8 +1369,9 @@
 
     window.addEventListener('keydown', (e) => {
       if (!selectActive()) return;
+      lastInput = 'keys';
       const k = e.key;
-      // let native buttons (L1/R1, dots, back) keep their own Enter/Space activation
+      // let native buttons (L1/R1, dots, back, export) keep their own Enter/Space activation
       if ((k === 'Enter' || k === ' ') && e.target instanceof Element && e.target.matches('button')) return;
       if (k === 'ArrowUp') { e.preventDefault(); move(0, -1); }
       else if (k === 'ArrowDown') { e.preventDefault(); move(0, 1); }
@@ -1246,43 +1384,36 @@
     });
 
     function pollGamepad() {
-      if (!selectActive()) { gpPrev = []; gpResync = true; return; }
-      const pads = (navigator.getGamepads && navigator.getGamepads()) || [];
-      let gp = null;
-      for (let i = 0; i < pads.length; i++) { if (pads[i]) { gp = pads[i]; break; } }
-      if (!gp) { gpPrev = []; gpResync = true; return; }
-      if (gpResync) {
-        // swallow buttons still held from inside a game (or at first connect)
-        // so they don't register as fresh presses and instantly re-launch
-        gpPrev = gp.buttons.map((b) => b.pressed);
-        axPrev = [gp.axes[0] || 0, gp.axes[1] || 0];
-        gpResync = false;
+      const sample = padTracker.poll();
+      if (!sample) {
+        if (document.body.classList.contains('pad-connected')) setPadConnected(false);
         return;
       }
-      const prev = gpPrev;
-      const pressed = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed);
-      const edge = (i) => pressed(i) && !prev[i];
-      if (edge(4) || edge(6)) rotate(-1);
-      if (edge(5) || edge(7)) rotate(1);
-      if (edge(12)) move(0, -1);
-      if (edge(13)) move(0, 1);
-      if (edge(14)) move(-1, 0);
-      if (edge(15)) move(1, 0);
-      if (edge(0)) selectCurrent();
-      if (edge(3)) startRoulette();
-      const ax = gp.axes[0] || 0;
-      const ay = gp.axes[1] || 0;
-      const t = 0.55;
-      if (ax > t && axPrev[0] <= t) move(1, 0);
-      if (ax < -t && axPrev[0] >= -t) move(-1, 0);
-      if (ay > t && axPrev[1] <= t) move(0, 1);
-      if (ay < -t && axPrev[1] >= -t) move(0, -1);
-      axPrev = [ax, ay];
-      gpPrev = gp.buttons.map((b) => b.pressed);
+      if (!document.body.classList.contains('pad-connected')) {
+        setPadConnected(true, sample.pad);
+      }
+      if (sample.skipped) return;
+
+      const { edges } = sample;
+      // Export works in every mode (select + fight), including SNES Select.
+      if (edges.export) {
+        runExport('pad');
+      }
+      if (!selectActive()) return;
+
+      if (edges.prevWall) rotate(-1);
+      if (edges.nextWall) rotate(1);
+      if (edges.up || edges.stickUp) move(0, -1);
+      if (edges.down || edges.stickDown) move(0, 1);
+      if (edges.left || edges.stickLeft) move(-1, 0);
+      if (edges.right || edges.stickRight) move(1, 0);
+      if (edges.confirm) selectCurrent();
+      if (edges.random) startRoulette();
     }
     (function gpLoop() { pollGamepad(); requestAnimationFrame(gpLoop); })();
 
     stageEl.addEventListener('pointerdown', (e) => {
+      lastInput = 'touch';
       touch = { x: e.clientX, y: e.clientY };
       swiped = false;
     });
@@ -1349,6 +1480,19 @@
     } else {
       updateUrl(null);
     }
+
+    // Test / debug hook (mirrors SpriteX __sxPadInfo style helpers).
+    window.__mkExport = exportMms;
+    window.__mkPadInfo = () => {
+      const pads = (navigator.getGamepads && navigator.getGamepads()) || [];
+      return Array.from(pads).filter(Boolean).map((p) => ({
+        id: p.id,
+        index: p.index,
+        mapping: p.mapping,
+        axes: Array.from(p.axes),
+        buttons: p.buttons.length,
+      }));
+    };
   </script>
 </body>
 
